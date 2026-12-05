@@ -1,0 +1,47 @@
+name: icons
+
+on:
+  push:
+    paths:
+      - "icons/*.png.b64"
+      - ".github/workflows/icons.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode icon files
+        run: |
+          python3 - <<'PY'
+          import base64
+          import pathlib
+
+          root = pathlib.Path("icons")
+          changed = False
+          for src in root.glob("*.png.b64"):
+              raw = base64.b64decode("".join(src.read_text().split()))
+              if raw[:8] != b"\x89PNG\r\n\x1a\n":
+                  raise SystemExit(f"not a png: {src}")
+              dest = src.with_suffix("")
+              dest.write_bytes(raw)
+              src.unlink()
+              changed = True
+          if not changed:
+              print("no b64 icons")
+          PY
+      - name: Commit decoded icons
+        run: |
+          git config user.name "thaib007"
+          git config user.email "75786827+thaib007@users.noreply.github.com"
+          git add icons
+          if git diff --cached --quiet; then
+            echo "icons already decoded"
+            exit 0
+          fi
+          git commit -m "Add extension icons"
+          git push
